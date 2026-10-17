@@ -119,6 +119,18 @@ const EXTRACT_FN = (payload) => {
         continue;
       }
       if (tag === 'noscript' || tag === 'svg' || tag === 'button' || tag === 'style') continue;
+      // 列表按 <li> 拆独立块（2026-10-17 修复：此前整个 <ul> 走 mdInline，li 之间无分隔符被拼成一段）
+      if ((tag === 'ul' || tag === 'ol') && child.children.length > 0) {
+        const items = Array.from(child.children).filter((el) => el.tagName && el.tagName.toLowerCase() === 'li');
+        for (let n = 0; n < items.length; n++) {
+          const li = items[n];
+          if (li.querySelector && li.querySelector('img')) { walk(li); continue; } // 含图递归，保持图文顺序
+          const pre = tag === 'ol' ? `${n + 1}. ` : '- ';
+          const text = (pre + mdInline(li).trim()).trim();
+          if (text) blocks.push({ type: 'text', text });
+        }
+        continue;
+      }
       if (child.querySelector && child.querySelector('img')) { walk(child); continue; }
       const text = mdInline(child).trim();
       if (text) blocks.push({ type: 'text', text });
