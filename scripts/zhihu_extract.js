@@ -67,14 +67,26 @@ const EXTRACT_FN = (payload) => {
   } else if (type === 'weixin') {
     // 微信公众号文章正文：.rich_media_content 是稳定容器，#js_content 是内部实际内容
     container = document.querySelector('#js_content') || document.querySelector('.rich_media_content');
-    // 移除文末"推荐阅读"卡片区块（2026-10-18 修复）：卡片特征是链接 class mp_article_text_link
-    // （微信站内文章卡片专用），从最后一个含该链接的元素向上找最接近 container 直属子级的区块整体移除，
-    // 避免只删 <a> 留下配图块（每张卡片配一张 mmbiz 图，isContentImg 认不出来）
+    // 移除文末"推荐阅读"卡片区块（2026-10-18 修复，同日二次修正）：卡片特征是链接 class mp_article_text_link
+    // （微信站内文章卡片专用）。两种 DOM 形态：
+    //   a) 卡片各自独立的顶层区块（中国新闻网形态）→ 区块文本主体即卡片链接文本，整块删（含配图）；
+    //   b) 卡片嵌在包含全部正文的大 SECTION 里（InfoQ 形态，正文 2.3 万字一个区块）→ 不能删大区块，
+    //      只删卡片链接向上文本量 <400 的小包装节点。
+    // 判据：直属区块内卡片链接文本占区块文本 ≥50% 才整块删。
     if (container) {
-      container.querySelectorAll('a.mp_article_text_link').forEach((a) => {
+      Array.from(container.querySelectorAll('a.mp_article_text_link')).forEach((a) => {
+        if (!a.isConnected) return;
         let el = a, block = a;
         while (el && el.parentElement && el.parentElement !== container) { el = el.parentElement; block = el; }
-        if (block.parentElement === container) block.remove();
+        if (block !== a && block.parentElement === container) {
+          const bText = (block.innerText || '').length;
+          const lText = Array.from(block.querySelectorAll('a.mp_article_text_link'))
+            .reduce((s, x) => s + (x.innerText || '').length, 0);
+          if (bText === 0 || lText / Math.max(bText, 1) >= 0.5) { block.remove(); return; }
+        }
+        let wrap = a, p = a.parentElement;
+        while (p && p !== container && (p.innerText || '').length < 400) { wrap = p; p = p.parentElement; }
+        wrap.remove();
       });
     }
   }
