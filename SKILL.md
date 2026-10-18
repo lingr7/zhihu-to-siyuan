@@ -201,6 +201,7 @@ const name = n.querySelector('.AuthorInfo[itemprop="author"] meta[itemprop="name
 3. **图片防盗链**：下载需带 `Referer`（文章 URL 即可），与知乎同一套 `context.request.get` 机制。
 4. **标题**：取 `<h1 id="activity-name">` 或 `document.title`（格式 "文章标题"），由调用方填入 articles.json 的 `title` 字段。
 5. **链接卡片不适用**：微信正文无 LinkCard 懒加载，`fillLinkCardTitles` 直接跳过（无 `__LINKCARD__` 占位符）。
+5b. **文末"推荐阅读"卡片必须剔除**（2026-10-18 修复）：不少公众号文章正文末尾（责编行之后）混有 3-5 条站内文章推荐卡片，特征是链接 class **`mp_article_text_link`**（微信卡片专用）。坑：不能只删 `<a>`——每张卡片配一张 `mmbiz.qpic.cn` 图，`isContentImg` 认不出是噪音，会留下孤立配图块（实测 3 链接 + 3 配图 + 1 尾图共 7 块噪音）。已实装 zhihu_extract.js：从 `a.mp_article_text_link` 向上找 container 直属子级区块整体 remove。
 6. **来源标注**：siyuan_pipeline.py 按域名区分来源行——`mp.weixin.qq.com` → `> 来源：[微信公众号](url)`，其余 → `> 来源：[知乎](url)`。
 7. **已验证**：2026-08-23 实测微信文章抓取（18 文本块+3 图）、写入、verify 100% 命中、fix-assets 3/3 就位。
 
